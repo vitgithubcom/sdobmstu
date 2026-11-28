@@ -1,28 +1,4 @@
 services:
-  traefik:
-    image: traefik:v3.7
-    container_name: pulse-traefik
-    command:
-      - "--providers.docker=true"
-      - "--providers.docker.exposedbydefault=false"
-      - "--entrypoints.web.address=:80"
-      - "--entrypoints.websecure.address=:443"
-      - "--entrypoints.web.http.redirections.entrypoint.to=websecure"
-      - "--entrypoints.web.http.redirections.entrypoint.scheme=https"
-      - "--certificatesresolvers.le.acme.email=${ACME_EMAIL}"
-      - "--certificatesresolvers.le.acme.storage=/letsencrypt/acme.json"
-      - "--certificatesresolvers.le.acme.httpchallenge=true"
-      - "--certificatesresolvers.le.acme.httpchallenge.entrypoint=web"
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - "/var/run/docker.sock:/var/run/docker.sock:ro"
-      - "./traefik/letsencrypt:/letsencrypt"
-    networks:
-      - pulse-network
-    restart: unless-stopped
-
   postgres:
     image: postgres:16-alpine
     container_name: pulse-postgres
@@ -61,8 +37,10 @@ services:
         condition: service_healthy
     networks:
       - pulse-network
+      - traefik-public
     labels:
       - "traefik.enable=true"
+      - "traefik.docker.network=traefik-public"
       - "traefik.http.routers.pulse-api.rule=Host(`${DOMAIN}`) && PathPrefix(`/api`)"
       - "traefik.http.routers.pulse-api.entrypoints=websecure"
       - "traefik.http.routers.pulse-api.tls.certresolver=le"
@@ -78,8 +56,10 @@ services:
       - backend
     networks:
       - pulse-network
+      - traefik-public
     labels:
       - "traefik.enable=true"
+      - "traefik.docker.network=traefik-public"
       - "traefik.http.routers.pulse-frontend.rule=Host(`${DOMAIN}`)"
       - "traefik.http.routers.pulse-frontend.entrypoints=websecure"
       - "traefik.http.routers.pulse-frontend.tls.certresolver=le"
@@ -90,6 +70,8 @@ services:
 networks:
   pulse-network:
     driver: bridge
+  traefik-public:
+    external: true
 
 volumes:
   postgres_data:
